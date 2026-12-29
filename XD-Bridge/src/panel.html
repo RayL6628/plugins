@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}body{margin:0;color:var(--figma-color-text,#17191a);font:12px/1.55 Inter,"Microsoft YaHei UI",sans-serif;background:var(--figma-color-bg,#fff);--muted:var(--figma-color-text-secondary,#687273);--line:var(--figma-color-border,#dedede);--soft:var(--figma-color-bg-secondary,#f5f5f5);--accent:#007752}
+main{padding:18px 22px;height:100vh;display:flex;flex-direction:column;gap:14px}header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:10px}header svg{margin-right:8px;vertical-align:middle}header strong{font-size:14px;letter-spacing:-.4px}.tag{font-size:11px;color:var(--muted);max-width:194px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+section{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}h2,h3,p{margin:0}h2{font-size:19px;line-height:1.4;letter-spacing:-.6px}h3{font-size:13px}small,p{color:var(--muted);font-size:11.5px}button,input,select{font:inherit;cursor:pointer;color:inherit}button,select{background:transparent;border:1px solid var(--line);border-radius:7px;padding:8px 13px}select{width:100%;background:var(--figma-color-bg,#fff)}button:hover,select:hover{background:var(--soft)}button.primary{font-weight:600;padding:9px 18px;color:white;background:#007752;border:1px solid transparent;min-width:116px}button.primary:hover{background:#006545}button:disabled{opacity:.5;pointer-events:none}
+#drop{flex:1;display:flex;align-items:center;justify-content:center;gap:12px;flex-direction:column;border:1px dashed var(--line);background:var(--soft);border-radius:12px;width:100%;min-height:135px}#drop:hover,#drop.over{border-color:var(--accent)}#drop span{font-weight:600}#drop .icon{background:#311327;color:#ff8bcd;font:600 23px/48px Arial;width:48px;border-radius:11px}.hint{line-height:1.7}#fileName{max-width:298px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:13px}#change{font-size:11px;padding:4px 9px}.stats{display:grid;grid-template-columns:repeat(3,1fr);padding:12px 0;background:var(--soft);border-radius:9px;text-align:center}.stats b{font-size:21px;line-height:1.3;display:block;letter-spacing:-.65px}.stats div+div{border-left:1px solid var(--line)}.options{display:flex;gap:18px}label{display:flex;gap:6px;align-items:center}input{accent-color:var(--accent);margin:0}footer{margin-top:auto}footer p{font-size:11px}.track{height:6px;border-radius:3px;overflow:hidden;background:var(--soft)}#bar{height:100%;background:#029866;transition:width .15s}#detail{max-height:98px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:11.5px}#done{gap:11px}#check{line-height:1.65;color:inherit}#err{word-break:break-word;max-height:190px;overflow:auto;color:var(--figma-color-text-danger,#aa3120)}[hidden]{display:none!important}#progress{justify-content:center}#percent{font-variant-numeric:tabular-nums}#doneTitle{color:var(--figma-color-text-success,#008257)}
+#compareResults{gap:9px}
+#imagePair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#imagePair canvas{width:100%;height:333px;object-fit:contain;background:var(--soft);display:block}
+#detailsList{display:flex;flex-direction:column;overflow-y:auto;flex:1;gap:3px}
+#detailsList button{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;padding:5px 9px}
+#detailsList button.active{background:var(--soft);border-color:var(--accent)}
+#compareNow{align-self:flex-start;padding:6px 10px}
+</style>
+<main>
+<header><strong><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="7" fill="#007752"/><path d="M5 8h10l-3-3M19 16H9l3 3M18 9l-3 3 3 3M6 9l3 3-3 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>XD Bridge</strong><span class="tag" id="target"></span></header>
+<input type="file" id="file" hidden accept=".xd">
+<section id="start">
+<div><h2>把 XD 设计导入当前页面</h2><p>画板、分组和文字将以可编辑的 Figma 图层创建。</p></div>
+<button id="drop"><span class="icon">Xd</span><span>选择或拖入 .xd 文件</span><small>支持 Adobe XD 本地文档</small></button>
+<input type="file" id="refs" accept="image/png" multiple hidden>
+<button id="compareNow" hidden>选择 XD 导出的 1× PNG，核对已有画板</button>
+<p class="hint">插件在本机读取文件，不连接第三方转换服务。导入后的内容随 Figma 文件正常保存和同步。</p>
+</section>
+<section id="review" hidden>
+<div class="line"><h3 id="fileName"></h3><button id="change">重选</button></div>
+<select id="which" aria-label="选择画板"></select>
+<div class="stats" id="sourceStats"></div>
+<div class="options"><label><input id="outside" type="checkbox" checked>画板外对象</label><label><input id="styles" type="checkbox" checked>本地颜色和文字样式</label></div>
+<p id="sourceInfo"></p>
+<footer><p id="place"></p><button class="primary" id="go">导入画布</button></footer>
+</section>
+<section id="progress" hidden>
+<h2 id="activity"></h2><div class="track"><div id="bar"></div></div>
+<div class="line"><p id="note"></p><b id="percent"></b></div>
+<p style="margin-top:18px">请保持当前页面和插件窗口打开。</p>
+</section>
+<section id="done" hidden>
+<h2 id="doneTitle">已导入画布</h2>
+<div class="stats" id="outputStats"></div>
+<p id="check"></p><p id="detail"></p>
+<footer><select id="focus" aria-label="定位到画板"></select><button class="primary" id="close">完成</button></footer>
+</section>
+<section id="compareResults" hidden>
+<div class="line"><h2 id="compareSummary"></h2><button id="compareBack">返回</button></div>
+<div id="imagePair"><div><h3 id="refName">XD 参考图</h3><canvas id="refView"></canvas></div>
+<div><h3 id="renderName">Figma 画板</h3><canvas id="renderView"></canvas></div></div>
+<p id="compareNote">原尺寸逐像素比较，数值为 RGB 各通道平均绝对差，范围 0 到 255。差异较大的画板排在前面。</p>
+<div id="detailsList"></div></section>
+<section id="error" hidden><h2>未能完成操作</h2><p id="err"></p><footer><button id="again">返回</button></footer></section>
+</main>
+<script>
+/* ARCHIVE_SOURCE */
+const $=id=>document.getElementById(id);
+const send=m=>parent.postMessage({pluginMessage:m},'*');
+let xd,job,ready=false,ack=null;
+function show(id){for(const s of document.querySelectorAll('section'))s.hidden=s.id!==id}
+function fail(e){$('err').textContent=e.message||String(e);show('error')}
+function progress(activity,note,value){
+  show('progress'); $('activity').textContent=activity; $('note').textContent=note;
+  $('bar').style.width=$('percent').textContent=Math.round(100*value)+'%';
+}
+function metrics(id,d){
+  $(id).replaceChildren();
+  for(const [k,label] of [['boards','画板'],['texts','文字层'],['images','图片填充']]){
+    const div=document.createElement('div'),b=document.createElement('b'),s=document.createElement('small');
+    b.textContent=d[k];s.textContent=label;div.append(b,s);$(id).append(div);
+  }
+}
+function review(){
+  const index=Number($('which').value);
+  const boards=index<0?xd.boards:[xd.boards[index]],paste=$('outside').checked?xd.paste:[];
+  const stats=scanXD(boards,paste,xd.resources);
+  job={boards,paste,stats};
+  metrics('sourceStats',stats);
+  const missing=stats.ids.filter(id=>!xd.files.has('resources/'+id));
+  $('sourceInfo').textContent=stats.layers+' 个图层（含画板） · '+stats.masks+' 个蒙版 · '+stats.ids.length+' 个图片资源'+(stats.empty?' · 含 '+stats.empty+' 个空文字层':'')+'。'+(missing.length?'缺少 '+missing.length+' 个图片资源，对应图层会保留但没有图片。':'请确保已安装原稿字体。');
+  $('go').disabled=!ready||!stats.layers;
+  show('review');
+}
+async function choose(file){
+  if(!file)return;
+  xd=null;
+  try{
+    progress('正在读取文件',file.name,0.03);
+    xd=await openXD(file);
+    $('fileName').textContent=file.name;$('fileName').title=file.name;
+    $('which').replaceChildren(new Option('全部画板（'+xd.boards.length+'）',-1));
+    xd.boards.forEach((b,i)=>$('which').add(new Option((b.rect.name||b.src.name||'画板')+' · '+b.rect.width+' × '+b.rect.height,i)));
+    $('outside').checked=xd.paste.length>0;$('outside').disabled=!xd.paste.length;
+    $('outside').parentElement.lastChild.textContent='画板外对象 ('+xd.paste.length+')';
+    review();
+  }catch(e){fail(e)}
+}
+$('drop').onclick=$('change').onclick=()=>$('file').click();
+$('file').onchange=e=>{choose(e.target.files[0]);e.target.value=''};
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};
+$('drop').ondragleave=()=>$('drop').classList.remove('over');
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');choose(e.dataTransfer.files[0])};
+$('which').onchange=()=>{$('outside').checked=Number($('which').value)<0&&xd.paste.length>0;review()};
+$('outside').onchange=review;
+$('again').onclick=()=>xd?review():show('start');
+$('close').onclick=()=>send({type:'close'});
+$('focus').onchange=()=>send({type:'focus',index:Number($('focus').value)});
+function request(m){return new Promise((ok,bad)=>{ack={ok,bad};send(m)})}
+$('go').onclick=async()=>{
+  try{
+    progress('正在准备资源',xd.file.name,0);
+    await request({type:'begin'});
+    const ids=job.stats.ids;
+    for(let i=0;i<ids.length;i++){
+      progress('正在读取图片',(i+1)+' / '+ids.length,.62*i/ids.length);
+      const id=ids[i];
+      let payload;
+      try{payload=await imageXD(await xd.blob('resources/'+id))}
+      catch(e){continue} // applyPaint reports every missing image by layer name.
+      await request({type:'image',id,...payload});
+    }
+    progress('正在创建图层','读取字体与样式',.62);
+    send({type:'build',...job,resources:xd.resources,styles:$('styles').checked,title:xd.file.name.replace(/\.xd$/i,'')});
+  }catch(e){send({type:'abort'});fail(e)}
+};
+/* COMPARE_SOURCE */
+window.onmessage=e=>{
+  const m=e.data.pluginMessage;if(!m)return;
+  if(m.type==='render'&&renderReply){const reply=renderReply;renderReply=null;reply(m);return}
+  if(m.type==='ready'){
+    $('compareNow').hidden=!m.hasImports;
+    ready=true;$('target').textContent='当前页面 · '+m.page;
+    $('place').textContent=m.occupied?'排在已有内容右侧，保留原有图层。':'保持 XD 原始坐标和间距。';
+    if(job)$('go').disabled=!job.stats.layers;
+  }
+  if(m.type==='ack'&&ack){ack.ok();ack=null}
+  if(m.type==='error'){if(ack){ack.bad(Error(m.message));ack=null}else fail(Error(m.message))}
+  if(m.type==='progress')progress('正在创建图层',m.note,.62+.37*m.done);
+  if(m.type==='done'){
+    const a=m.audit,c=a.counts;
+    metrics('outputStats',c);
+    $('doneTitle').textContent='已导入 '+m.page;
+    $('check').textContent=c.layers+' 个图层，含 '+c.groups+' 个组、'+c.masks+' 个蒙版、'+c.gradients+' 个渐变、'+c.strokes+' 个描边。隐藏 '+c.hidden+' 层，锁定 '+c.locked+' 层。颜色样式 '+m.colors+' 个，文字样式 '+m.typos+' 个。';
+    $('detail').textContent=(m.warnings.length?m.warnings.length+' 项提示\n'+m.warnings.join('\n'):'画板尺寸和位置、图层数量、文字内容核对通过。')+(m.resized?'\n'+m.resized+' 张大图已等比缩至 4096 px 以内。':'');
+    $('focus').replaceChildren(new Option('定位到全部画板',-1));
+    m.names.forEach((name,i)=>$('focus').add(new Option(name,i)));
+    show('done');
+  }
+};
+</script></html>
